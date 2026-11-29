@@ -13,13 +13,13 @@ $EnableGameMode            = $true
 $DisableBackgroundCapture  = $true # Keep manual recording / screenshots available.
 $DisableMouseAcceleration  = $true
 $DisableAccessibilityHotkeys = $false # Opt in; preserves other accessibility flags.
-$DisableTransparency       = $true
+$DisableTransparency       = $false
 $DisableTaskbarAnimations  = $false
 $DisableFastStartup        = $true
 $DisableHibernation         = $false # Also disables Fast Startup and frees disk space.
 $UseHighPerformancePlan     = $false # Balanced is normally a good default.
 $EnableHAGS                 = $true  # Test with your GPU and drivers.
-$EnableStorageSense         = $false # Verify cleanup settings before opting in.
+$EnableStorageSense         = $false # Verify cleanup settings before opting in, might be on by default.
 $RecycleBinCleanupDays      = 0 # Never auto-delete Recycle Bin contents; 30 is optional.
 $ShowFileExtensions         = $true
 $ShowHiddenFiles            = $true
@@ -29,6 +29,10 @@ $DisableSnapSuggestions     = $false
 $HideTaskViewButton          = $false
 $HideSearchBox               = $true
 $DisableRestartableApps      = $true
+
+# DNS
+$ConfigureDNS = $true
+$DNSServersIPv4 = @('1.1.1.1', '1.0.0.1') # Cloudflare DNS
 
 # --- Implementation ---
 $os = Get-CimInstance Win32_OperatingSystem
@@ -58,6 +62,47 @@ function Invoke-PowerCfg([string[]]$Arguments) {
         } catch { $script:failures++; Write-Warning "Power configuration: $_" }
     }
 }
+function Set-CloudflareDNS {
+    $adapters = @(
+        Get-NetAdapter -Physical |
+            Where-Object {
+                $_.Status -eq 'Up' -and $_.HardwareInterface
+            }
+    )
+
+    if (-not $adapters.Count) {
+        $script:failures++
+        Write-Warning 'No active physical network adapters found.'
+        return
+    }
+
+    foreach ($adapter in $adapters) {
+        $alias = $adapter.Name
+
+        if ($script:controller.ShouldProcess(
+            "Network adapter: $alias",
+            "Set IPv4 DNS to $($DNSServersIPv4 -join ', ')"
+        )) {
+            try {
+                Set-DnsClientServerAddress `
+                    -InterfaceIndex $adapter.InterfaceIndex `
+                    -ServerAddresses $DNSServersIPv4 `
+                    -ErrorAction Stop
+
+                Write-Host "Configured Cloudflare DNS on $alias"
+            }
+            catch {
+                $script:failures++
+                Write-Warning "DNS configuration failed on ${alias}: $_"
+            }
+        }
+    }
+
+    if (-not $WhatIfPreference) {
+        Clear-DnsClientCache
+        Write-Host 'DNS cache cleared.'
+    }
+}
 
 # Gaming and input
 if ($EnableGameMode) {
@@ -84,6 +129,11 @@ if ($DisableAccessibilityHotkeys) {
 }
 if ($EnableHAGS) {
     Set-RegistryValue 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' HwSchMode 2
+}
+
+# Network and DNS
+if ($ConfigureDNS) {
+    Set-CloudflareDNS
 }
 
 # Power and storage

@@ -98,7 +98,7 @@ $apps = @($apps | Sort-Object -Unique | Where-Object {
 if ($CreateRestorePoint -and $PSCmdlet.ShouldProcess($env:SystemDrive, 'Enable System Protection and attempt restore point')) {
     try {
         Enable-ComputerRestore -Drive "$env:SystemDrive\"
-        Checkpoint-Computer -Description 'Before Windows customization' -RestorePointType MODIFY_SETTINGS -WarningAction Stop
+        Checkpoint-Computer -Description 'Before Windows customization' -RestorePointType MODIFY_SETTINGS
     } catch { Write-Warning "Restore point not created: $_. A full backup is recommended." }
 }
 
@@ -146,28 +146,70 @@ if ($RemoveRecall) {
     } catch { $failures += "Recall: $_"; Write-Warning $failures[-1] }
 }
 
+
 # OneDrive is a desktop application, not an Appx package.
 if ($RemoveOneDrive) {
-    Write-Warning 'Unlink OneDrive and verify your files are stored locally before uninstalling.'
-    if ($PSCmdlet.ShouldProcess('Microsoft OneDrive', 'Uninstall via WinGet')) {
+    Write-Host "`nChecking OneDrive installation..."
+
+    $oneDriveExe = @(
+        "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe",
+        "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe",
+        "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe"
+    )
+
+    $installed = @($oneDriveExe | Where-Object { Test-Path $_ })
+
+    if ($installed.Count -eq 0) {
+        Write-Host 'OneDrive is already uninstalled.'
+    }
+    elseif ($PSCmdlet.ShouldProcess('Microsoft OneDrive', 'Uninstall')) {
+        Write-Warning 'Verify synced files are stored locally before uninstalling.'
+
         try {
-            if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-                throw 'WinGet unavailable. Open Settings > Apps to uninstall OneDrive.'
+            $setup = "$env:LOCALAPPDATA\Microsoft\OneDrive"
+
+            $setupExe = Get-ChildItem $setup `
+                -Filter OneDriveSetup.exe `
+                -File -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+
+            if (-not $setupExe) {
+                $setupExe = Get-Item "$env:SystemRoot\System32\OneDriveSetup.exe" `
+                    -ErrorAction SilentlyContinue
             }
-            winget.exe uninstall --id Microsoft.OneDrive --exact
-            # WinGet reports this code when no installed package matches.
-            if ($LASTEXITCODE -eq -1978335212) {
-                Write-Host 'OneDrive is already absent from WinGet.'
-            } elseif ($LASTEXITCODE -ne 0) {
-                throw "WinGet exit code $LASTEXITCODE."
+
+            if (-not $setupExe) {
+                throw 'OneDriveSetup.exe not found.'
             }
-        } catch {
+
+            $process = Start-Process -FilePath $setupExe.FullName `
+                -ArgumentList '/uninstall' `
+                -Wait -PassThru
+
+            if ($process.ExitCode -ne 0) {
+                throw "OneDrive uninstaller exit code: $($process.ExitCode)"
+            }
+
+            Write-Host 'OneDrive uninstall completed.'
+        }
+        catch {
             $failures += "OneDrive: $_"
             Write-Warning $failures[-1]
         }
     }
 }
 
-if ($failures.Count) { throw "$($failures.Count) operation(s) failed. Review warnings above." }
-if ($WhatIfPreference) { Write-Host 'Preview finished. No changes made.' }
-else { Write-Host 'Debloat finished. Restart Windows when convenient.' }
+if ($failures.Count) {
+    Write-Warning "$($failures.Count) operation(s) failed:"
+    $failures | ForEach-Object { Write-Warning $_ }
+}
+else {
+    Write-Host 'All requested operations completed successfully.'
+}
+
+if ($WhatIfPreference) {
+    Write-Host 'Preview finished. No changes made.'
+}
+else {
+    Write-Host 'Debloat finished. Restart Windows when convenient.'
+}

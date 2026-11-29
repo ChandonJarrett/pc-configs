@@ -36,7 +36,7 @@ $Apps = @(
     # Media & Creative
     'VideoLAN.VLC'
     'PeterPawlowski.foobar2000'
-    'DuongDieuPhap.ImageGlass'
+    'FastStone.Viewer'
     'SumatraPDF.SumatraPDF'
     'TheDocumentFoundation.LibreOffice'
     'BlenderFoundation.Blender'
@@ -46,10 +46,10 @@ $Apps = @(
     'OBSProject.OBSStudio'
     'HandBrake.HandBrake'
     # Utilities
+	'tailscale.tailscale'
     '7zip.7zip'
     'voidtools.Everything'
     'Devolutions.UniGetUI'
-    'Microsoft.PowerToys'
     'AntibodySoftware.WizTree'
     'ShareX.ShareX'
     'REALiX.HWiNFO'
@@ -117,7 +117,7 @@ Recommended Default Applications:
         .mp3, .flac, .wav, .m4a, .ogg, .opus, .aac
 
     Images:
-        ImageGlass
+        FastStone
         .jpg, .jpeg, .png, .webp, .bmp, .gif, .tiff
 
     Documents:

@@ -94,7 +94,6 @@ if ($DisableSpotlight) {
 }
 if ($DisableWidgets) {
     Set-Dword 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' AllowNewsAndInterests 0
-    Set-Dword "$user\Explorer\Advanced" TaskbarDa 0
 }
 if ($DisableRecallSnapshots) { Set-Dword "$machine\WindowsAI" DisableAIDataAnalysis 1 }
 if ($DisableClipboardHistory) {
