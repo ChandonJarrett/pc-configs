@@ -1,12 +1,31 @@
 {
   # Partition only the free space beside Windows.
   imports = [
+    ./hardware.nix
     ../../profiles/base.nix
     ((import ../../lib/storage.nix).mountsFor {
-      espUUID = "b8442cfc-d017-46b0-a8fb-76d819a4a4af";
-      rootUUID = "07a126c0-2379-4aae-a898-467d76ce405c";
+      espUUID = "422d79fa-8cbb-4d06-9b05-3f039573fe71";
+      rootUUID = "38bca0bb-fbaf-4104-9254-425f8f57ed17";
     })
   ];
 
   system.stateVersion = "26.11";
+
+  boot.supportedFilesystems = [ "ntfs" ];
+
+  fileSystems."/data/shared" = {
+    device = "/dev/disk/by-partuuid/2e662115-179e-4f68-9a17-0284cc31959f";
+    fsType = "ntfs3";
+
+    options = [
+      "rw"
+      "uid=1000"
+      "gid=100"
+      "dmask=0022"
+      "fmask=0133"
+      "windows_names"
+      "nofail"
+      "x-systemd.automount"
+    ];
+  };
 }
