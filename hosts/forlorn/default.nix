@@ -36,4 +36,6 @@
       protocol: efi_boot_entry
       entry: Windows Boot Manager
   '';
+
+  boot.loader.limine.secureBoot.enable = true;
 }
